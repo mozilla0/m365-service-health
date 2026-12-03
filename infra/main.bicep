@@ -36,6 +36,15 @@ param threemaSecret string = ''
 @secure()
 param webhookSigningSecret string = ''
 
+@description('Watchdog: Warnung nach so vielen fehlgeschlagenen Abfragen in Folge.')
+param watchdogThreshold int = 3
+
+@description('Regel, deren Kanäle die Watchdog-Warnung erhalten (Servicename oder *).')
+param watchdogRoute string = '*'
+
+@description('Optional: Heartbeat-URL eines externen Dead-Man\'s-Switch (z. B. healthchecks.io).')
+param heartbeatUrl string = ''
+
 @description('CRON-Ausdruck für die Abfrage (Sekunden zuerst).')
 param pollSchedule string = '0 */5 * * * *'
 
@@ -133,6 +142,9 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'THREEMA_GATEWAY_ID', value: threemaGatewayId }
         { name: 'THREEMA_SECRET', value: threemaSecret }
         { name: 'WEBHOOK_SIGNING_SECRET', value: webhookSigningSecret }
+        { name: 'WATCHDOG_THRESHOLD', value: string(watchdogThreshold) }
+        { name: 'WATCHDOG_ROUTE', value: watchdogRoute }
+        { name: 'HEARTBEAT_URL', value: heartbeatUrl }
       ]
     }
   }

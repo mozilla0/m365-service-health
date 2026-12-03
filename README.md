@@ -31,9 +31,11 @@ flowchart LR
     S -->|Incident| I[Incident anlegen,<br/>kommentieren, schliessen]
     S -->|Log| L[M365ServiceHealth_CL<br/>+ NRT-Analyseregel]
     A[Admin-UI /admin] -. pflegt .-> R
+    G -. Abfrage scheitert n× .-> W[Watchdog-Warnung<br/>über Kanäle der Standardregel]
 ```
 
 - **Erster Lauf:** Bestehende Issues werden nur als Ausgangslage gespeichert, es geht keine Meldungsflut raus (`BASELINE_ON_FIRST_RUN=true`).
+- **Watchdog:** Scheitert die Abfrage selbst mehrmals in Folge (Standard 3× = 15 Min.), geht eine Warnung über die Kanäle der Standardregel raus, sobald es wieder klappt eine Entwarnung. Siehe [Überwachung der Überwachung](#überwachung-der-überwachung).
 - **Fehler beim Versand:** Der Zustand des Issues wird nicht nachgeführt, der nächste Lauf versucht es erneut. Dadurch kann ein bereits erfolgreicher Kanal (z. B. E-Mail) doppelt zustellen, es geht aber nichts verloren. Sentinel-Incidents sind idempotent.
 
 ## Routing pro Service
@@ -58,6 +60,16 @@ Die Regeln liegen in der Tabelle `SvcHealthRoutes`, der Issue-Zustand in `SvcHea
 > Webhook-URLs von Teams und Slack enthalten ein Zugriffstoken. Sie liegen in der Routing-Tabelle und sind im Admin-UI sichtbar – das UI deshalb nur einem kleinen Kreis über die App-Rolle freigeben.
 
 REST-API (gleiche Anmeldung wie das UI): `GET /api/overview`, `PUT /api/routes`, `POST /api/routes/delete`, `POST /api/test`, `POST /api/run`.
+
+## Überwachung der Überwachung
+
+Bei einem Grossausfall wie am 12./13. November 2026 kann auch die Service-Health-API in Microsoft Graph betroffen sein – genau dann, wenn man die Meldung am dringendsten braucht. Darum gibt es zwei zusätzliche Sicherungen:
+
+1. **Watchdog** – Jeder fehlgeschlagene Lauf wird gezählt. Ab `WATCHDOG_THRESHOLD` Fehlern in Folge (Standard 3) wird einmalig eine Warnung «Dienststatus kann nicht gelesen werden – möglicher Grossausfall» versendet, und zwar über alle Kanäle der Regel `WATCHDOG_ROUTE` (Standard `*`). Funktioniert die Abfrage wieder, folgt eine Entwarnung; im Sentinel-Modus «Incident» wird derselbe Incident geschlossen.
+   **Empfehlung:** In der Standardregel mindestens einen Kanal ausserhalb von Microsoft 365 eintragen (Threema, Slack oder Webhook) – E-Mail über Graph und Teams fallen bei einem M365-Ausfall womöglich ebenfalls aus.
+2. **Heartbeat (Dead-Man's-Switch)** – Mit `HEARTBEAT_URL` (z. B. [healthchecks.io](https://healthchecks.io) oder Uptime Kuma Push) pingt die Function nach jedem erfolgreichen Lauf; bei einem fehlgeschlagenen Lauf ruft sie `<URL>/fail` auf. Bleibt der Ping aus – etwa weil die Function oder Azure selbst nicht läuft –, alarmiert der externe Dienst.
+
+Der aktuelle Watchdog-Zustand wird in der Kopfzeile des Admin-UI angezeigt.
 
 ## Deployment
 
@@ -147,6 +159,8 @@ Ist `WEBHOOK_SIGNING_SECRET` gesetzt, enthält der Header `X-Signature-256` den 
 | `SENTINEL_WORKSPACE_RESOURCE_ID` | Modus «Incident» |
 | `THREEMA_GATEWAY_ID`, `THREEMA_SECRET` | Threema Gateway (Basic Mode) |
 | `WEBHOOK_SIGNING_SECRET` | HMAC-Signatur für generische Webhooks (optional) |
+| `WATCHDOG_THRESHOLD`, `WATCHDOG_ROUTE` | Watchdog: Fehler in Folge bis zur Warnung (Standard 3), Regel für die Kanäle (Standard `*`) |
+| `HEARTBEAT_URL` | externer Dead-Man's-Switch (optional) |
 | `TENANT_LABEL` | Präfix im Betreff, z. B. `[Contoso]` |
 | `BASELINE_ON_FIRST_RUN` | erster Lauf ohne Meldungen (Standard `true`) |
 | `REQUIRE_EASYAUTH`, `ADMIN_ROLE` | Schutz des Admin-UI |

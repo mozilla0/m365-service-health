@@ -54,17 +54,26 @@ app.http("apiOverview", {
   methods: ["GET"],
   authLevel: "anonymous",
   handler: wrap(async () => {
-    const [services, routes, lastRun, initialized] = await Promise.all([
+    const [services, routes, lastRun, initialized, watchdogFails, watchdogAlerted] = await Promise.all([
       listHealthOverviews(),
       listRoutes(),
       getMeta("lastRun"),
       getMeta("initialized"),
+      getMeta("watchdogFails"),
+      getMeta("watchdogAlerted"),
     ]);
     return json(200, {
       services: services.map((s) => ({ service: s.service, status: s.status })).sort((a, b) => a.service.localeCompare(b.service)),
       routes,
       lastRun,
       initialized,
+      watchdog: {
+        fails: Number(watchdogFails ?? 0) || 0,
+        alerted: watchdogAlerted === "true",
+        threshold: config.watchdogThreshold,
+        route: config.watchdogRoute,
+        heartbeat: Boolean(config.heartbeatUrl),
+      },
       channels: {
         email: Boolean(config.mailSender),
         sentinelLog: Boolean(config.dceEndpoint && config.dcrImmutableId),

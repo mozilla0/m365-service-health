@@ -4,6 +4,7 @@ import { detectEvents, findRoute, severityOf, shouldNotify } from "../src/detect
 import { incidentIdFor } from "../src/notify/sentinel";
 import { signPayload, threemaRecipientField, truncateBytes } from "../src/notify/channels";
 import { plainText, teamsCard } from "../src/notify/render";
+import { nextWatchdog, watchdogEvent, WATCHDOG_ISSUE_ID } from "../src/watchdog";
 import { rowKeyOf, sanitizeRoute } from "../src/store";
 import { IssueState, Route, ServiceHealthIssue } from "../src/types";
 
@@ -130,4 +131,29 @@ test("Texte und Teams-Karte", () => {
 test("Webhook-Signatur", () => {
   assert.equal(signPayload("{}", "geheim"), signPayload("{}", "geheim"));
   assert.match(signPayload("{}", "geheim"), /^sha256=[0-9a-f]{64}$/);
+});
+
+test("Watchdog: Warnung bei Schwelle, Entwarnung nach Erfolg", () => {
+  let s = { fails: 0, alerted: false };
+  const actions: string[] = [];
+  for (const ok of [false, false, false, false, true, true]) {
+    const r = nextWatchdog(s, ok, 3);
+    s = r.state;
+    actions.push(r.action);
+  }
+  assert.deepEqual(actions, ["none", "none", "alert", "none", "recover", "none"]);
+  assert.deepEqual(s, { fails: 0, alerted: false });
+  // Einzelner Fehler ohne Alarm → Erfolg ohne Entwarnung
+  assert.equal(nextWatchdog({ fails: 1, alerted: false }, true, 3).action, "none");
+});
+
+test("Watchdog-Ereignis: gleicher Issue für Alarm und Entwarnung", () => {
+  const a = watchdogEvent("alert", 3, "Graph 503");
+  const r = watchdogEvent("recover", 0, "");
+  assert.equal(a.issue.id, WATCHDOG_ISSUE_ID);
+  assert.equal(r.issue.id, WATCHDOG_ISSUE_ID);
+  assert.equal(a.type, "new");
+  assert.equal(r.type, "resolved");
+  assert.match(a.issue.title, /3 Abfragen/);
+  assert.equal(r.issue.isResolved, true);
 });

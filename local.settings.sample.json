@@ -20,6 +20,10 @@
     "THREEMA_SECRET": "",
     "WEBHOOK_SIGNING_SECRET": "",
 
+    "WATCHDOG_THRESHOLD": "3",
+    "WATCHDOG_ROUTE": "*",
+    "HEARTBEAT_URL": "",
+
     "BASELINE_ON_FIRST_RUN": "true",
     "REQUIRE_EASYAUTH": "false",
     "ADMIN_ROLE": ""

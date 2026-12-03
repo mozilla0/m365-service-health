@@ -39,6 +39,13 @@ export const config = {
   /** Optionales Secret für die HMAC-Signatur (Header X-Signature-256) bei generischen Webhooks. */
   get webhookSigningSecret() { return optional("WEBHOOK_SIGNING_SECRET"); },
 
+  /** Watchdog: nach so vielen fehlgeschlagenen Abfragen in Folge wird gewarnt. */
+  get watchdogThreshold() { return Math.max(1, Number(env("WATCHDOG_THRESHOLD", "3")) || 3); },
+  /** Regel (Servicename oder *), deren Kanäle die Watchdog-Warnung erhalten. */
+  get watchdogRoute() { return env("WATCHDOG_ROUTE", "*"); },
+  /** Optional: Heartbeat-URL eines externen Dead-Man's-Switch (z. B. healthchecks.io). */
+  get heartbeatUrl() { return optional("HEARTBEAT_URL"); },
+
   /** Beim allerersten Lauf nur Zustand aufnehmen, keine Meldungen versenden. */
   get baselineOnFirstRun() { return env("BASELINE_ON_FIRST_RUN", "true").toLowerCase() === "true"; },
 

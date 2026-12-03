@@ -196,7 +196,10 @@ async function load() {
   try {
     data = await api("GET", "/api/overview");
     const fmt = (d) => d ? new Date(d).toLocaleString("de-CH") : "noch nie";
-    $("#meta").textContent = `${data.services.length} Services · letzte Prüfung: ${fmt(data.lastRun)}`;
+    const wd = data.watchdog || { fails: 0 };
+    $("#meta").textContent = `${data.services.length} Services · letzte Prüfung: ${fmt(data.lastRun)}`
+      + (wd.fails ? ` · ⚠ Abfrage ${wd.fails}× in Folge fehlgeschlagen${wd.alerted ? " (Warnung versendet)" : ""}` : "")
+      + ` · Watchdog über Regel «${wd.route === "*" ? "Standard" : wd.route}»${wd.heartbeat ? " + Heartbeat" : ""}`;
     $("#ch-email").classList.toggle("on", data.channels.email);
     $("#ch-log").classList.toggle("on", data.channels.sentinelLog);
     $("#ch-inc").classList.toggle("on", data.channels.sentinelIncident);
