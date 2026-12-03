@@ -3,6 +3,7 @@ import { detectEvents, findRoute, shouldNotify, toState } from "./detect";
 import { listIssues } from "./graph";
 import { notifyEmail } from "./notify/email";
 import { notifySentinel } from "./notify/sentinel";
+import { notifySlack, notifyTeams, notifyThreema, notifyWebhooks } from "./notify/channels";
 import { getMeta, listRoutes, loadState, saveState, setMeta } from "./store";
 import { DetectedEvent, Route } from "./types";
 
@@ -22,6 +23,10 @@ export async function dispatch(ev: DetectedEvent, route: Route): Promise<string[
   const jobs: Array<[string, () => Promise<void>]> = [];
   if (route.emailRecipients.length) jobs.push(["E-Mail", () => notifyEmail(ev, route)]);
   if (route.sentinel !== "off") jobs.push([`Sentinel (${route.sentinel})`, () => notifySentinel(ev, route)]);
+  if (route.teamsWebhooks.length) jobs.push(["Teams", () => notifyTeams(ev, route)]);
+  if (route.threemaRecipients.length) jobs.push(["Threema", () => notifyThreema(ev, route)]);
+  if (route.slackWebhooks.length) jobs.push(["Slack", () => notifySlack(ev, route)]);
+  if (route.webhooks.length) jobs.push(["Webhook", () => notifyWebhooks(ev, route)]);
   for (const [name, job] of jobs) {
     try {
       await job();

@@ -69,21 +69,57 @@ const MODES: SentinelMode[] = ["off", "log", "incident"];
 const EVENTS: EventType[] = ["new", "updated", "resolved"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const THREEMA_RE = /^([A-Z0-9*]{8}|\+\d{7,15}|[^\s@]+@[^\s@]+\.[^\s@]+)$/;
+
+function list(value: unknown, split = /[;,\s]+/): string[] {
+  const arr = Array.isArray(value) ? value : String(value ?? "").split(split);
+  return [...new Set(arr.map((s) => String(s).trim()).filter(Boolean))];
+}
+
+function httpsUrls(value: unknown, label: string): string[] {
+  const urls = list(value, /[\s;]+/);
+  for (const u of urls) {
+    let ok = false;
+    try {
+      ok = new URL(u).protocol === "https:";
+    } catch {
+      /* ungültig */
+    }
+    if (!ok) throw new Error(`${label}: nur HTTPS-URLs erlaubt (${u.slice(0, 60)})`);
+  }
+  return urls;
+}
+
 /** Validiert und normalisiert eine Regel aus dem Admin-UI. Wirft bei ungültigen Werten. */
 export function sanitizeRoute(input: any): Route {
   const key = String(input?.key ?? "").trim();
   if (!key) throw new Error("key (Servicename oder *) fehlt.");
-  const emailRecipients: string[] = (Array.isArray(input.emailRecipients) ? input.emailRecipients : String(input.emailRecipients ?? "").split(/[;,\s]+/))
-    .map((s: string) => String(s).trim())
-    .filter(Boolean);
+  const emailRecipients = list(input.emailRecipients);
   const bad = emailRecipients.filter((m) => !EMAIL_RE.test(m));
   if (bad.length) throw new Error(`Ungültige E-Mail-Adresse(n): ${bad.join(", ")}`);
+  const threemaRecipients = list(input.threemaRecipients).map((r) => (/^[a-z0-9*]{8}$/i.test(r) && !r.includes("@") ? r.toUpperCase() : r));
+  const badThreema = threemaRecipients.filter((r) => !THREEMA_RE.test(r));
+  if (badThreema.length) throw new Error(`Ungültige Threema-Empfänger: ${badThreema.join(", ")} (Threema-ID, +41… oder E-Mail)`);
+  const teamsWebhooks = httpsUrls(input.teamsWebhooks, "Teams");
+  const slackWebhooks = httpsUrls(input.slackWebhooks, "Slack");
+  const webhooks = httpsUrls(input.webhooks, "Webhook");
   const sentinel = MODES.includes(input.sentinel) ? input.sentinel : "off";
   const classifications = (Array.isArray(input.classifications) ? input.classifications : ["incident"])
     .map((c: string) => String(c).toLowerCase())
     .filter((c: string) => c === "incident" || c === "advisory");
   const notifyOn = (Array.isArray(input.notifyOn) ? input.notifyOn : EVENTS).filter((e: EventType) => EVENTS.includes(e));
-  return { key, enabled: input.enabled !== false, emailRecipients, sentinel, classifications, notifyOn };
+  return {
+    key,
+    enabled: input.enabled !== false,
+    emailRecipients,
+    sentinel,
+    teamsWebhooks,
+    threemaRecipients,
+    slackWebhooks,
+    webhooks,
+    classifications,
+    notifyOn,
+  };
 }
 
 export async function listRoutes(): Promise<Route[]> {

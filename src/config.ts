@@ -32,6 +32,13 @@ export const config = {
   /** Sentinel Incident-Modus: Workspace-Ressourcen-ID. */
   get sentinelWorkspaceResourceId() { return optional("SENTINEL_WORKSPACE_RESOURCE_ID"); },
 
+  /** Threema Gateway (Basic Mode). Secret als Key-Vault-Referenz hinterlegen. */
+  get threemaGatewayId() { return optional("THREEMA_GATEWAY_ID"); },
+  get threemaSecret() { return optional("THREEMA_SECRET"); },
+
+  /** Optionales Secret für die HMAC-Signatur (Header X-Signature-256) bei generischen Webhooks. */
+  get webhookSigningSecret() { return optional("WEBHOOK_SIGNING_SECRET"); },
+
   /** Beim allerersten Lauf nur Zustand aufnehmen, keine Meldungen versenden. */
   get baselineOnFirstRun() { return env("BASELINE_ON_FIRST_RUN", "true").toLowerCase() === "true"; },
 

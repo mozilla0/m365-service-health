@@ -16,6 +16,10 @@
     "SENTINEL_DCR_STREAM": "Custom-M365ServiceHealth_CL",
     "SENTINEL_WORKSPACE_RESOURCE_ID": "",
 
+    "THREEMA_GATEWAY_ID": "",
+    "THREEMA_SECRET": "",
+    "WEBHOOK_SIGNING_SECRET": "",
+
     "BASELINE_ON_FIRST_RUN": "true",
     "REQUIRE_EASYAUTH": "false",
     "ADMIN_ROLE": ""

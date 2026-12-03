@@ -6,6 +6,12 @@ Azure Function (Node 22 / TypeScript), die den Microsoft-365-Dienststatus überw
 - **Microsoft Sentinel**, wahlweise
   - **Incident** – ein Sentinel-Incident pro M365-Issue, wird bei Updates aktualisiert (Kommentar mit der neusten Microsoft-Meldung) und bei «behoben» automatisch geschlossen
   - **Log** – Datensatz in der Tabelle `M365ServiceHealth_CL` (Logs Ingestion API), Incidents dann über eine eigene Analyseregel
+- **Microsoft Teams** – Adaptive Card in einen Kanal oder Chat (Workflows-Webhook)
+- **Threema** – Nachricht über das Threema Gateway an Threema-IDs, Telefonnummern oder E-Mail-Adressen
+- **Slack** – Incoming Webhook
+- **Webhook** – JSON-POST an beliebige HTTPS-Endpunkte (z. B. ntfy, n8n, ServiceNow, eigene Systeme), optional HMAC-signiert
+
+Alle Kanäle lassen sich pro Service frei kombinieren.
 
 > Die im Ticket verlinkte *Office 365 Service Communications API* (`manage.office.com`) ist eingestellt. Diese Lösung verwendet den Nachfolger in Microsoft Graph: `GET /admin/serviceAnnouncement/issues` und `/healthOverviews` (Permission `ServiceHealth.Read.All`).
 
@@ -20,6 +26,7 @@ flowchart LR
     D -->|neu / Update / behoben| R[Routing-Regel des Service<br/>sonst Standardregel «*»]
     D -->|unverändert| X[nichts tun]
     R --> M[E-Mail<br/>Graph sendMail]
+    R --> C[Teams · Threema ·<br/>Slack · Webhook]
     R --> S{Sentinel}
     S -->|Incident| I[Incident anlegen,<br/>kommentieren, schliessen]
     S -->|Log| L[M365ServiceHealth_CL<br/>+ NRT-Analyseregel]
@@ -38,6 +45,7 @@ Admin-Oberfläche unter `https://<functionapp>/admin`:
 | Aktiv | Regel ein/aus (aus = für diesen Service gar nichts melden) |
 | E-Mail-Empfänger | mehrere mit `;` getrennt, leer = keine E-Mail |
 | Sentinel | `aus`, `Log (Tabelle)` oder `Incident` |
+| Weitere Kanäle | aufklappbar: Teams-Webhooks, Threema-Empfänger, Slack-Webhooks, generische Webhooks |
 | Klassifizierung | `Vorfall` (incident) und/oder `Hinweis` (advisory) |
 | Melden bei | neu, Update, behoben |
 
@@ -46,6 +54,8 @@ Admin-Oberfläche unter `https://<functionapp>/admin`:
 - **Test** sendet eine Testmeldung über die eingestellten Kanäle; **Jetzt prüfen** löst einen Lauf sofort aus.
 
 Die Regeln liegen in der Tabelle `SvcHealthRoutes`, der Issue-Zustand in `SvcHealthState`.
+
+> Webhook-URLs von Teams und Slack enthalten ein Zugriffstoken. Sie liegen in der Routing-Tabelle und sind im Admin-UI sichtbar – das UI deshalb nur einem kleinen Kreis über die App-Rolle freigeben.
 
 REST-API (gleiche Anmeldung wie das UI): `GET /api/overview`, `PUT /api/routes`, `POST /api/routes/delete`, `POST /api/test`, `POST /api/run`.
 
@@ -103,6 +113,29 @@ func azure functionapp publish <functionAppName>
 
 NRT-Analyseregel mit der Abfrage aus `sentinel/analytic-rule.kql` anlegen, Incident-Gruppierung nach `IssueId`.
 
+### 6. Weitere Kanäle einrichten
+
+**Teams:** Die alten Office-365-Connectors («Incoming Webhook») werden abgelöst. Stattdessen im Ziel-Kanal *Workflows* → Vorlage «Beim Empfang einer Teams-Webhookanforderung in einem Kanal posten» erstellen und die erzeugte URL im Admin-UI eintragen. Der Dienst sendet eine Adaptive Card.
+
+**Threema:** Beim [Threema Gateway](https://gateway.threema.ch) eine *Basic*-ID (beginnt mit `*`) bestellen und Credits laden. ID und Secret als `THREEMA_GATEWAY_ID` / `THREEMA_SECRET` setzen (Secret am besten als Key-Vault-Referenz). Empfänger im UI: Threema-ID (`ECHOECHO`), Telefonnummer mit `+` (`+41791234567`) oder E-Mail-Adresse. Im Basic Mode verschlüsselt der Threema-Server die Nachricht; Nachrichten sind auf 3500 Bytes begrenzt und werden bei Bedarf gekürzt.
+
+**Slack:** Incoming Webhook für den gewünschten Kanal anlegen und die URL eintragen.
+
+**Webhook:** Der Dienst sendet `POST` mit `Content-Type: application/json`:
+
+```json
+{
+  "source": "m365-service-health",
+  "tenant": "Contoso",
+  "eventType": "new | updated | resolved",
+  "subject": "…",
+  "issue": { "id": "EX123456", "service": "Exchange Online", "status": "serviceDegradation", "isResolved": false, "…": "…" },
+  "adminCenterUrl": "https://admin.microsoft.com/#/servicehealth"
+}
+```
+
+Ist `WEBHOOK_SIGNING_SECRET` gesetzt, enthält der Header `X-Signature-256` den Wert `sha256=<HMAC-SHA256 des Bodys>` zur Prüfung beim Empfänger.
+
 ## App-Settings
 
 | Setting | Beschreibung |
@@ -112,6 +145,8 @@ NRT-Analyseregel mit der Abfrage aus `sentinel/analytic-rule.kql` anlegen, Incid
 | `MAIL_SENDER` | Absenderpostfach |
 | `SENTINEL_DCE_ENDPOINT`, `SENTINEL_DCR_IMMUTABLE_ID`, `SENTINEL_DCR_STREAM` | Modus «Log» |
 | `SENTINEL_WORKSPACE_RESOURCE_ID` | Modus «Incident» |
+| `THREEMA_GATEWAY_ID`, `THREEMA_SECRET` | Threema Gateway (Basic Mode) |
+| `WEBHOOK_SIGNING_SECRET` | HMAC-Signatur für generische Webhooks (optional) |
 | `TENANT_LABEL` | Präfix im Betreff, z. B. `[Contoso]` |
 | `BASELINE_ON_FIRST_RUN` | erster Lauf ohne Meldungen (Standard `true`) |
 | `REQUIRE_EASYAUTH`, `ADMIN_ROLE` | Schutz des Admin-UI |
@@ -123,7 +158,7 @@ cp local.settings.sample.json local.settings.json
 azurite --silent &          # Table Storage lokal
 az login                    # Graph-Token via Azure CLI (Konto braucht Service-Health-Leserechte)
 npm install && npm start    # UI: http://localhost:7071/admin
-npm test                    # Unit-Tests (Änderungserkennung, Routing, Validierung)
+npm test                    # Unit-Tests (Änderungserkennung, Routing, Validierung, Kanäle)
 ```
 
 ## Lizenz

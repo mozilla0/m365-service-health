@@ -69,6 +69,7 @@ app.http("apiOverview", {
         email: Boolean(config.mailSender),
         sentinelLog: Boolean(config.dceEndpoint && config.dcrImmutableId),
         sentinelIncident: Boolean(config.sentinelWorkspaceResourceId),
+        threema: Boolean(config.threemaGatewayId && config.threemaSecret),
       },
     });
   }),

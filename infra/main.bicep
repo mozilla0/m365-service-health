@@ -25,6 +25,17 @@ param adminAppClientId string = ''
 @description('App-Rolle, die für das Admin-UI verlangt wird (leer = jede angemeldete Person des Tenants).')
 param adminRole string = 'ServiceHealth.Admin'
 
+@description('Threema-Gateway-ID (Basic Mode, beginnt mit *). Leer = kein Threema.')
+param threemaGatewayId string = ''
+
+@description('Threema-Gateway-Secret. Besser als Key-Vault-Referenz nachträglich setzen.')
+@secure()
+param threemaSecret string = ''
+
+@description('Secret für die HMAC-Signatur generischer Webhooks (Header X-Signature-256). Leer = unsigniert.')
+@secure()
+param webhookSigningSecret string = ''
+
 @description('CRON-Ausdruck für die Abfrage (Sekunden zuerst).')
 param pollSchedule string = '0 */5 * * * *'
 
@@ -119,6 +130,9 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'SENTINEL_DCR_IMMUTABLE_ID', value: useSentinel ? dcr.properties.immutableId : '' }
         { name: 'SENTINEL_DCR_STREAM', value: 'Custom-M365ServiceHealth_CL' }
         { name: 'SENTINEL_WORKSPACE_RESOURCE_ID', value: useSentinel ? sentinelWs.id : '' }
+        { name: 'THREEMA_GATEWAY_ID', value: threemaGatewayId }
+        { name: 'THREEMA_SECRET', value: threemaSecret }
+        { name: 'WEBHOOK_SIGNING_SECRET', value: webhookSigningSecret }
       ]
     }
   }

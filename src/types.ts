@@ -35,6 +35,14 @@ export interface Route {
   enabled: boolean;
   emailRecipients: string[];
   sentinel: SentinelMode;
+  /** Teams: Workflows-Webhook-URLs («Bei Empfang einer Teams-Webhookanforderung»). */
+  teamsWebhooks: string[];
+  /** Threema: Threema-IDs (8 Zeichen), Telefonnummern (+41…) oder E-Mail-Adressen. */
+  threemaRecipients: string[];
+  /** Slack: Incoming-Webhook-URLs. */
+  slackWebhooks: string[];
+  /** Beliebige HTTPS-Endpunkte (JSON-POST, optional HMAC-signiert) – z. B. ntfy, ServiceNow, n8n. */
+  webhooks: string[];
   classifications: string[]; // ["incident", "advisory"]
   notifyOn: EventType[];
 }

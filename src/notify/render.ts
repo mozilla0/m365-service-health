@@ -44,6 +44,89 @@ export function subjectOf(ev: DetectedEvent): string {
   return `${tenant}M365 ${EVENT_LABEL[ev.type]}: ${ev.issue.service} – ${ev.issue.title} (${ev.issue.id}, ${cls})`;
 }
 
+const EVENT_ICON = { new: "🔴", updated: "🟠", resolved: "🟢" } as const;
+
+/** Kurzer Klartext für Chat-Kanäle (Threema, Slack). */
+export function plainText(ev: DetectedEvent, maxPostChars = 600): string {
+  const i = ev.issue;
+  const icon = ev.type === "new" && i.classification?.toLowerCase() !== "incident" ? "🟡" : EVENT_ICON[ev.type];
+  const post = latestPost(i)?.text;
+  return [
+    `${icon} ${subjectOf(ev)}`,
+    `Status: ${i.status}${ev.previous && ev.previous.status !== i.status ? ` (vorher ${ev.previous.status})` : ""}`,
+    i.impactDescription ? `Auswirkung: ${i.impactDescription}` : "",
+    post ? `\n${post.length > maxPostChars ? post.slice(0, maxPostChars) + " …" : post}` : "",
+    `\n${config.adminCenterUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Adaptive Card für Teams (Workflows-Webhook). */
+export function teamsCard(ev: DetectedEvent): object {
+  const i = ev.issue;
+  const color = ev.type === "resolved" ? "Good" : i.classification?.toLowerCase() === "incident" ? "Attention" : "Warning";
+  const post = latestPost(i)?.text;
+  return {
+    type: "message",
+    attachments: [
+      {
+        contentType: "application/vnd.microsoft.card.adaptive",
+        content: {
+          $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+          type: "AdaptiveCard",
+          version: "1.4",
+          msteams: { width: "Full" },
+          body: [
+            { type: "TextBlock", text: EVENT_LABEL[ev.type], color, weight: "Bolder", size: "Small" },
+            { type: "TextBlock", text: `${i.service}: ${i.title}`, weight: "Bolder", size: "Medium", wrap: true },
+            {
+              type: "FactSet",
+              facts: [
+                { title: "ID", value: i.id },
+                { title: "Klassifizierung", value: i.classification ?? "" },
+                { title: "Status", value: i.status },
+                { title: "Beginn", value: fmt(i.startDateTime) },
+                { title: "Auswirkung", value: i.impactDescription ?? "–" },
+              ],
+            },
+            ...(post ? [{ type: "TextBlock", text: post.slice(0, 2000), wrap: true, isSubtle: true }] : []),
+          ],
+          actions: [{ type: "Action.OpenUrl", title: "Im Admin Center öffnen", url: config.adminCenterUrl }],
+        },
+      },
+    ],
+  };
+}
+
+/** Neutrales JSON für generische Webhooks. */
+export function webhookPayload(ev: DetectedEvent): object {
+  const i = ev.issue;
+  return {
+    source: "m365-service-health",
+    tenant: config.tenantLabel,
+    eventType: ev.type,
+    subject: subjectOf(ev),
+    issue: {
+      id: i.id,
+      service: i.service,
+      feature: i.feature,
+      featureGroup: i.featureGroup,
+      title: i.title,
+      classification: i.classification,
+      status: i.status,
+      previousStatus: ev.previous?.status,
+      isResolved: i.isResolved,
+      startDateTime: i.startDateTime,
+      endDateTime: i.endDateTime,
+      lastModifiedDateTime: i.lastModifiedDateTime,
+      impactDescription: i.impactDescription,
+      latestPost: latestPost(i)?.text,
+    },
+    adminCenterUrl: config.adminCenterUrl,
+  };
+}
+
 export function mailHtml(ev: DetectedEvent): string {
   const i = ev.issue;
   const color = ev.type === "resolved" ? "#107c10" : i.classification?.toLowerCase() === "incident" ? "#c50f1f" : "#bc4b09";

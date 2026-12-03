@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectEvents, findRoute, severityOf, shouldNotify } from "../src/detect";
 import { incidentIdFor } from "../src/notify/sentinel";
+import { signPayload, threemaRecipientField, truncateBytes } from "../src/notify/channels";
+import { plainText, teamsCard } from "../src/notify/render";
 import { rowKeyOf, sanitizeRoute } from "../src/store";
 import { IssueState, Route, ServiceHealthIssue } from "../src/types";
 
@@ -21,6 +23,10 @@ const route = (p: Partial<Route>): Route => ({
   enabled: true,
   emailRecipients: ["a@b.ch"],
   sentinel: "off",
+  teamsWebhooks: [],
+  threemaRecipients: [],
+  slackWebhooks: [],
+  webhooks: [],
   classifications: ["incident"],
   notifyOn: ["new", "updated", "resolved"],
   ...p,
@@ -84,4 +90,44 @@ test("sanitizeRoute validiert Eingaben", () => {
   assert.throws(() => sanitizeRoute({ key: "" }));
   assert.equal(rowKeyOf("*"), "_default");
   assert.doesNotMatch(rowKeyOf("Dynamics 365 / Power Apps"), /[\/\\#?]/);
+});
+
+test("sanitizeRoute: weitere Kanäle", () => {
+  const r = sanitizeRoute({
+    key: "Microsoft Teams",
+    teamsWebhooks: "https://prod.westeurope.logic.azure.com/workflows/x\nhttps://prod.westeurope.logic.azure.com/workflows/x",
+    threemaRecipients: "echoecho; +41791234567; it@contoso.ch",
+    webhooks: ["https://ntfy.sh/m365-alerts"],
+  });
+  assert.deepEqual(r.teamsWebhooks, ["https://prod.westeurope.logic.azure.com/workflows/x"]);
+  assert.deepEqual(r.threemaRecipients, ["ECHOECHO", "+41791234567", "it@contoso.ch"]);
+  assert.deepEqual(r.slackWebhooks, []);
+  assert.throws(() => sanitizeRoute({ key: "x", webhooks: ["http://intern/hook"] }), /HTTPS/);
+  assert.throws(() => sanitizeRoute({ key: "x", threemaRecipients: ["0791234567"] }), /Threema/);
+});
+
+test("Threema: Empfängerfeld und Byte-Grenze", () => {
+  assert.deepEqual(threemaRecipientField("ECHOECHO"), ["to", "ECHOECHO"]);
+  assert.deepEqual(threemaRecipientField("+41791234567"), ["phone", "41791234567"]);
+  assert.deepEqual(threemaRecipientField("a@b.ch"), ["email", "a@b.ch"]);
+  const long = "ä".repeat(3000); // 6000 Bytes
+  const cut = truncateBytes(long);
+  assert.ok(Buffer.byteLength(cut, "utf8") <= 3500);
+  assert.ok(cut.endsWith(" …"));
+  assert.equal(truncateBytes("kurz"), "kurz");
+});
+
+test("Texte und Teams-Karte", () => {
+  const ev = { type: "resolved" as const, issue: issue({ isResolved: true, status: "serviceRestored", impactDescription: "Mails verzögert" }) };
+  const txt = plainText(ev);
+  assert.match(txt, /^🟢 .*Behoben: Exchange Online/);
+  assert.match(txt, /Auswirkung: Mails verzögert/);
+  const card: any = teamsCard(ev);
+  assert.equal(card.attachments[0].contentType, "application/vnd.microsoft.card.adaptive");
+  assert.equal(card.attachments[0].content.body[0].color, "Good");
+});
+
+test("Webhook-Signatur", () => {
+  assert.equal(signPayload("{}", "geheim"), signPayload("{}", "geheim"));
+  assert.match(signPayload("{}", "geheim"), /^sha256=[0-9a-f]{64}$/);
 });

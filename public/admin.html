@@ -33,6 +33,11 @@
   .s-ok { color:var(--ok); } .s-warn { color:var(--warn); } .s-bad { color:var(--bad); }
   label.cb { white-space:nowrap; margin-right:8px; font-size:13px; }
   .actions { white-space:nowrap; display:flex; gap:4px; }
+  tr.detail td { background:color-mix(in srgb, var(--card) 94%, var(--text)); }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px 16px; }
+  .grid label { display:block; font-size:12px; color:var(--muted); }
+  .grid textarea { width:100%; font:12px/1.4 ui-monospace, monospace; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:5px 8px; resize:vertical; min-height:34px; }
+  button.link { border:none; background:none; color:var(--accent); padding:2px 0; text-align:left; }
   #toast { position:fixed; right:20px; bottom:20px; max-width:480px; padding:10px 14px; border-radius:8px; background:var(--text); color:var(--bg); display:none; white-space:pre-wrap; }
 </style>
 </head>
@@ -53,11 +58,12 @@
   <span class="chip" id="ch-email">E-Mail</span>
   <span class="chip" id="ch-log">Sentinel Log</span>
   <span class="chip" id="ch-inc">Sentinel Incident</span>
+  <span class="chip" id="ch-threema">Threema</span>
 </div>
 <main>
   <table>
     <thead><tr>
-      <th>Service</th><th>Status</th><th>Aktiv</th><th>E-Mail-Empfänger (; getrennt)</th><th>Sentinel</th><th>Klassifizierung</th><th>Melden bei</th><th></th>
+      <th>Service</th><th>Status</th><th>Aktiv</th><th>E-Mail-Empfänger (; getrennt)</th><th>Sentinel</th><th>Klassifizierung</th><th>Melden bei</th><th>Weitere Kanäle</th><th></th>
     </tr></thead>
     <tbody id="rows"></tbody>
   </table>
@@ -84,7 +90,18 @@ function statusClass(s) {
   return "s-warn";
 }
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]); }
-const DEFAULT = { key: "*", enabled: true, emailRecipients: [], sentinel: "off", classifications: ["incident"], notifyOn: ["new", "updated", "resolved"] };
+const DEFAULT = { key: "*", enabled: true, emailRecipients: [], sentinel: "off", teamsWebhooks: [], threemaRecipients: [], slackWebhooks: [], webhooks: [], classifications: ["incident"], notifyOn: ["new", "updated", "resolved"] };
+const EXTRA = [
+  ["teamsWebhooks", "Teams", "Workflows-Webhook-URL(s), eine pro Zeile"],
+  ["threemaRecipients", "Threema", "Threema-ID, +41791234567 oder E-Mail; durch ; getrennt"],
+  ["slackWebhooks", "Slack", "Incoming-Webhook-URL(s), eine pro Zeile"],
+  ["webhooks", "Webhook", "HTTPS-Endpunkt(e) für JSON-POST, eine pro Zeile"],
+];
+const openRows = new Set();
+function extraSummary(r) {
+  const parts = EXTRA.filter(([f]) => (r[f] || []).length).map(([f, l]) => `${l} ${r[f].length}`);
+  return parts.length ? parts.join(" · ") : "keine";
+}
 
 function render() {
   const filter = $("#filter").value.trim().toLowerCase();
@@ -116,17 +133,22 @@ function render() {
       </select></td>
       <td>${cb("classifications","incident","Vorfall")}${cb("classifications","advisory","Hinweis")}</td>
       <td>${cb("notifyOn","new","neu")}${cb("notifyOn","updated","Update")}${cb("notifyOn","resolved","behoben")}</td>
-      <td class="actions">
+      <td><button class="link" data-a="channels" aria-expanded="${openRows.has(name)}">${esc(extraSummary(r))} ${openRows.has(name) ? "▴" : "▾"}</button></td>
+      <td><div class="actions">
         <button class="primary" data-a="save">Speichern</button>
         <button data-a="test" title="Testmeldung über die eingestellten Kanäle senden">Test</button>
         ${own && name !== "*" ? `<button data-a="delete" title="Eigene Regel entfernen (erbt dann die Standardregel)">✕</button>` : ""}
-      </td>
-    </tr>`;
+      </div></td>
+    </tr>
+    <tr class="detail" data-for="${esc(name)}" ${openRows.has(name) ? "" : "hidden"}><td colspan="9"><div class="grid">
+      ${EXTRA.map(([f, l, ph]) => `<div><label>${l}</label><textarea data-f="${f}" rows="${Math.max(1, (r[f] || []).length)}" placeholder="${esc(ph)}">${esc((r[f] || []).join(f === "threemaRecipients" ? "; " : "\n"))}</textarea></div>`).join("")}
+    </div></td></tr>`;
   }).join("");
 }
 
 function readRow(tr) {
-  const get = (f) => tr.querySelector(`[data-f="${f}"]`);
+  const detail = tr.nextElementSibling;
+  const get = (f) => tr.querySelector(`[data-f="${f}"]`) || detail.querySelector(`[data-f="${f}"]`);
   const multi = (f) => [...tr.querySelectorAll(`[data-f="${f}"]:checked`)].map((e) => e.value);
   return {
     key: tr.dataset.key,
@@ -135,14 +157,23 @@ function readRow(tr) {
     sentinel: get("sentinel").value,
     classifications: multi("classifications"),
     notifyOn: multi("notifyOn"),
+    ...Object.fromEntries(EXTRA.map(([f]) => [f, get(f).value.split(f === "threemaRecipients" ? /[;,\s]+/ : /[\s;]+/).filter(Boolean)])),
   };
 }
 
-$("#rows").addEventListener("input", (e) => e.target.closest("tr")?.classList.add("dirty"));
-$("#rows").addEventListener("change", (e) => e.target.closest("tr")?.classList.add("dirty"));
+const mainRow = (el) => { const tr = el.closest("tr"); return tr?.classList.contains("detail") ? tr.previousElementSibling : tr; };
+$("#rows").addEventListener("input", (e) => mainRow(e.target)?.classList.add("dirty"));
+$("#rows").addEventListener("change", (e) => mainRow(e.target)?.classList.add("dirty"));
 $("#rows").addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-a]"); if (!btn) return;
-  const tr = btn.closest("tr"); const route = readRow(tr);
+  const tr = btn.closest("tr");
+  if (btn.dataset.a === "channels") {
+    const d = tr.nextElementSibling; const name = tr.dataset.key;
+    d.hidden = !d.hidden; d.hidden ? openRows.delete(name) : openRows.add(name);
+    btn.setAttribute("aria-expanded", String(!d.hidden)); btn.textContent = btn.textContent.replace(/[▴▾]$/, d.hidden ? "▾" : "▴");
+    return;
+  }
+  const route = readRow(tr);
   btn.disabled = true;
   try {
     if (btn.dataset.a === "save") {
@@ -169,6 +200,7 @@ async function load() {
     $("#ch-email").classList.toggle("on", data.channels.email);
     $("#ch-log").classList.toggle("on", data.channels.sentinelLog);
     $("#ch-inc").classList.toggle("on", data.channels.sentinelIncident);
+    $("#ch-threema").classList.toggle("on", data.channels.threema);
     render();
   } catch (err) { $("#meta").textContent = "Fehler: " + err.message; }
 }
