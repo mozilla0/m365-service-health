@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 424" width="1110" height="424" font-family="Segoe UI,Helvetica,Arial,sans-serif">
+<title>Admin-Oberfläche M365 Service Health Notifier (Mockup)</title>
+<rect width="1110" height="424" fill="#f5f5f4" rx="10"/>
+<text x="24" y="40" font-size="20" fill="#1f1f1f" font-weight="600" text-anchor="start">M365 Service Health – Benachrichtigungen</text>
+<text x="24" y="62" font-size="12" fill="#6b6b6b" font-weight="400" text-anchor="start">34 Services · letzte Prüfung: 03.12.2026, 16:40</text>
+<rect x="910" y="33" width="100" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="960.0" y="50" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">Jetzt prüfen</text>
+<rect x="1018" y="33" width="68" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1052.0" y="50" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">Neu laden</text>
+<rect x="24" y="85" width="230" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="31" y="102" font-size="12" fill="#8a8a8a" font-weight="400" text-anchor="start">Service filtern …</text>
+<rect x="270" y="93" width="13" height="13" rx="3" fill="#fff" stroke="#8a8a8a"/>
+<text x="288" y="104" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">nur eigene Regeln</text>
+<rect x="420" y="86" width="64" height="22" rx="11" fill="#fff" stroke="#107c10"/>
+<text x="452.0" y="101" font-size="11" fill="#107c10" font-weight="400" text-anchor="middle">E-Mail</text>
+<rect x="492" y="86" width="106" height="22" rx="11" fill="#fff" stroke="#d6d6d6"/>
+<text x="545.0" y="101" font-size="11" fill="#8a8a8a" font-weight="400" text-anchor="middle">Sentinel Log</text>
+<rect x="606" y="86" width="141" height="22" rx="11" fill="#fff" stroke="#107c10"/>
+<text x="676.5" y="101" font-size="11" fill="#107c10" font-weight="400" text-anchor="middle">Sentinel Incident</text>
+<rect x="16" y="128" width="1078" height="258" rx="8" fill="#fff" stroke="#e3e3e1"/>
+<rect x="17" y="129" width="1076" height="34" fill="#f3f3f2"/>
+<text x="24" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start">Service</text>
+<text x="194" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start">Status</text>
+<text x="304" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start">Aktiv</text>
+<text x="350" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start">E-Mail-Empfänger (; getrennt)</text>
+<text x="580" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start">Sentinel</text>
+<text x="682" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start">Klassifizierung</text>
+<text x="782" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start">Melden bei</text>
+<text x="920" y="150" font-size="11" fill="#6b6b6b" font-weight="600" text-anchor="start"></text>
+<rect x="17" y="164" width="1076" height="44" fill="#eef5fc"/>
+<line x1="17" x2="1093" y1="164" y2="164" stroke="#e3e3e1"/>
+<text x="24" y="185" font-size="13" fill="#1f1f1f" font-weight="600" text-anchor="start">Standardregel</text>
+<text x="24" y="200" font-size="10.5" fill="#6b6b6b" font-weight="400" text-anchor="start">alle übrigen Services</text>
+<rect x="312" y="182" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M315 188 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<rect x="350" y="175" width="220" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="357" y="192" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">it-support@contoso.ch</text>
+<rect x="580" y="175" width="92" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="587" y="192" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">aus</text>
+<path d="M658 185 l4 4 l4 -4" stroke="#6b6b6b" fill="none"/>
+<rect x="682" y="176" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M685 182 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<text x="698" y="187" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Vorfall</text>
+<rect x="682" y="191" width="13" height="13" rx="3" fill="#fff" stroke="#8a8a8a"/>
+<text x="698" y="202" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Hinweis</text>
+<text x="782" y="191" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">neu · Update · behoben</text>
+<rect x="920" y="175" width="66" height="24" rx="4" fill="#0f6cbd" stroke="#0f6cbd"/>
+<text x="953.0" y="192" font-size="12" fill="#fff" font-weight="400" text-anchor="middle">Speichern</text>
+<rect x="990" y="175" width="38" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1009.0" y="192" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">Test</text>
+<rect x="17" y="208" width="3" height="44" fill="#bc4b09"/>
+<line x1="17" x2="1093" y1="208" y2="208" stroke="#e3e3e1"/>
+<text x="24" y="235" font-size="13" fill="#1f1f1f" font-weight="600" text-anchor="start">Exchange Online</text>
+<circle cx="198" cy="231" r="4" fill="#c50f1f"/>
+<text x="206" y="235" font-size="11" fill="#c50f1f" font-weight="400" text-anchor="start">serviceInterruption</text>
+<rect x="312" y="226" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M315 232 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<rect x="350" y="219" width="220" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="357" y="236" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">it-support@…; mail-team@…</text>
+<rect x="580" y="219" width="92" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="587" y="236" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">Incident</text>
+<path d="M658 229 l4 4 l4 -4" stroke="#6b6b6b" fill="none"/>
+<rect x="682" y="220" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M685 226 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<text x="698" y="231" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Vorfall</text>
+<rect x="682" y="235" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M685 241 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<text x="698" y="246" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Hinweis</text>
+<text x="782" y="235" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">neu · Update · behoben</text>
+<rect x="920" y="219" width="66" height="24" rx="4" fill="#0f6cbd" stroke="#0f6cbd"/>
+<text x="953.0" y="236" font-size="12" fill="#fff" font-weight="400" text-anchor="middle">Speichern</text>
+<rect x="990" y="219" width="38" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1009.0" y="236" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">Test</text>
+<rect x="1032" y="219" width="24" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1044.0" y="236" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">✕</text>
+<line x1="17" x2="1093" y1="252" y2="252" stroke="#e3e3e1"/>
+<text x="24" y="279" font-size="13" fill="#1f1f1f" font-weight="600" text-anchor="start">Microsoft Teams</text>
+<circle cx="198" cy="275" r="4" fill="#bc4b09"/>
+<text x="206" y="279" font-size="11" fill="#bc4b09" font-weight="400" text-anchor="start">serviceDegradation</text>
+<rect x="312" y="270" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M315 276 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<rect x="350" y="263" width="220" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="357" y="280" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">uc-team@contoso.ch</text>
+<rect x="580" y="263" width="92" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="587" y="280" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">Incident</text>
+<path d="M658 273 l4 4 l4 -4" stroke="#6b6b6b" fill="none"/>
+<rect x="682" y="264" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M685 270 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<text x="698" y="275" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Vorfall</text>
+<rect x="682" y="279" width="13" height="13" rx="3" fill="#fff" stroke="#8a8a8a"/>
+<text x="698" y="290" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Hinweis</text>
+<text x="782" y="279" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">neu · behoben</text>
+<rect x="920" y="263" width="66" height="24" rx="4" fill="#0f6cbd" stroke="#0f6cbd"/>
+<text x="953.0" y="280" font-size="12" fill="#fff" font-weight="400" text-anchor="middle">Speichern</text>
+<rect x="990" y="263" width="38" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1009.0" y="280" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">Test</text>
+<rect x="1032" y="263" width="24" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1044.0" y="280" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">✕</text>
+<line x1="17" x2="1093" y1="296" y2="296" stroke="#e3e3e1"/>
+<text x="24" y="323" font-size="13" fill="#1f1f1f" font-weight="600" text-anchor="start">SharePoint Online</text>
+<circle cx="198" cy="319" r="4" fill="#107c10"/>
+<text x="206" y="323" font-size="11" fill="#107c10" font-weight="400" text-anchor="start">serviceOperational</text>
+<rect x="312" y="314" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M315 320 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<rect x="350" y="307" width="220" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="357" y="324" font-size="12" fill="#8a8a8a" font-weight="400" text-anchor="start">niemand</text>
+<rect x="580" y="307" width="92" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="587" y="324" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">Log (Tabelle)</text>
+<path d="M658 317 l4 4 l4 -4" stroke="#6b6b6b" fill="none"/>
+<rect x="682" y="308" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M685 314 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<text x="698" y="319" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Vorfall</text>
+<rect x="682" y="323" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M685 329 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<text x="698" y="334" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Hinweis</text>
+<text x="782" y="323" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">neu · Update · behoben</text>
+<rect x="920" y="307" width="66" height="24" rx="4" fill="#0f6cbd" stroke="#0f6cbd"/>
+<text x="953.0" y="324" font-size="12" fill="#fff" font-weight="400" text-anchor="middle">Speichern</text>
+<rect x="990" y="307" width="38" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1009.0" y="324" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">Test</text>
+<rect x="1032" y="307" width="24" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1044.0" y="324" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">✕</text>
+<line x1="17" x2="1093" y1="340" y2="340" stroke="#e3e3e1"/>
+<text x="24" y="361" font-size="13" fill="#1f1f1f" font-weight="600" text-anchor="start">Microsoft Intune</text>
+<text x="24" y="376" font-size="10.5" fill="#6b6b6b" font-weight="400" text-anchor="start">erbt Standardregel</text>
+<circle cx="198" cy="363" r="4" fill="#107c10"/>
+<text x="206" y="367" font-size="11" fill="#107c10" font-weight="400" text-anchor="start">serviceOperational</text>
+<rect x="312" y="358" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M315 364 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<rect x="350" y="351" width="220" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="357" y="368" font-size="12" fill="#8a8a8a" font-weight="400" text-anchor="start">it-support@contoso.ch</text>
+<rect x="580" y="351" width="92" height="24" rx="4" fill="#fff" stroke="#d6d6d6"/>
+<text x="587" y="368" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="start">aus</text>
+<path d="M658 361 l4 4 l4 -4" stroke="#6b6b6b" fill="none"/>
+<rect x="682" y="352" width="13" height="13" rx="3" fill="#0f6cbd" stroke="#0f6cbd"/>
+<path d="M685 358 l3 3 l5 -6" stroke="#fff" stroke-width="1.8" fill="none"/>
+<text x="698" y="363" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Vorfall</text>
+<rect x="682" y="367" width="13" height="13" rx="3" fill="#fff" stroke="#8a8a8a"/>
+<text x="698" y="378" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">Hinweis</text>
+<text x="782" y="367" font-size="10.5" fill="#1f1f1f" font-weight="400" text-anchor="start">neu · Update · behoben</text>
+<rect x="920" y="351" width="66" height="24" rx="4" fill="#0f6cbd" stroke="#0f6cbd"/>
+<text x="953.0" y="368" font-size="12" fill="#fff" font-weight="400" text-anchor="middle">Speichern</text>
+<rect x="990" y="351" width="38" height="24" rx="4" fill="#fff" stroke="#c8c8c8"/>
+<text x="1009.0" y="368" font-size="12" fill="#1f1f1f" font-weight="400" text-anchor="middle">Test</text>
+<text x="24" y="410" font-size="11" fill="#8a8a8a">Mockup mit Beispieldaten – orange Markierung = ungespeicherte Änderung</text>
+</svg>

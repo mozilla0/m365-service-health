@@ -9,19 +9,21 @@ Azure Function (Node 22 / TypeScript), die den Microsoft-365-Dienststatus überw
 
 > Die im Ticket verlinkte *Office 365 Service Communications API* (`manage.office.com`) ist eingestellt. Diese Lösung verwendet den Nachfolger in Microsoft Graph: `GET /admin/serviceAnnouncement/issues` und `/healthOverviews` (Permission `ServiceHealth.Read.All`).
 
+![Admin-Oberfläche (Mockup)](docs/admin-ui.svg)
+
 ## Funktionsweise
 
-```
-Timer (alle 5 Min.) ──► Graph: serviceAnnouncement/issues
-                         │
-                         ▼
-             Vergleich mit Zustand (Table Storage)
-             neu / Update / behoben
-                         │
-                         ▼
-     Routing-Regel des Service (sonst Standardregel «*»)
-        ├─ E-Mail-Empfänger
-        └─ Sentinel: aus | Log | Incident
+```mermaid
+flowchart LR
+    T[Timer<br/>alle 5 Min.] --> G[Graph<br/>serviceAnnouncement/issues]
+    G --> D{Vergleich mit Zustand<br/>Table Storage}
+    D -->|neu / Update / behoben| R[Routing-Regel des Service<br/>sonst Standardregel «*»]
+    D -->|unverändert| X[nichts tun]
+    R --> M[E-Mail<br/>Graph sendMail]
+    R --> S{Sentinel}
+    S -->|Incident| I[Incident anlegen,<br/>kommentieren, schliessen]
+    S -->|Log| L[M365ServiceHealth_CL<br/>+ NRT-Analyseregel]
+    A[Admin-UI /admin] -. pflegt .-> R
 ```
 
 - **Erster Lauf:** Bestehende Issues werden nur als Ausgangslage gespeichert, es geht keine Meldungsflut raus (`BASELINE_ON_FIRST_RUN=true`).
