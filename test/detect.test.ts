@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { detectEvents, findRoute, severityOf, shouldNotify } from "../src/detect";
+import { incidentIdFor } from "../src/notify/sentinel";
+import { rowKeyOf, sanitizeRoute } from "../src/store";
+import { IssueState, Route, ServiceHealthIssue } from "../src/types";
+
+const issue = (p: Partial<ServiceHealthIssue>): ServiceHealthIssue => ({
+  id: "EX1",
+  title: "t",
+  service: "Exchange Online",
+  classification: "incident",
+  status: "investigating",
+  isResolved: false,
+  lastModifiedDateTime: "2026-12-01T10:00:00Z",
+  ...p,
+});
+
+const route = (p: Partial<Route>): Route => ({
+  key: "*",
+  enabled: true,
+  emailRecipients: ["a@b.ch"],
+  sentinel: "off",
+  classifications: ["incident"],
+  notifyOn: ["new", "updated", "resolved"],
+  ...p,
+});
+
+test("erkennt neue, aktualisierte und behobene Issues", () => {
+  const state = new Map<string, IssueState>([
+    ["EX2", { id: "EX2", lastModifiedDateTime: "2026-12-01T09:00:00Z", status: "investigating", isResolved: false }],
+    ["EX3", { id: "EX3", lastModifiedDateTime: "2026-12-01T09:00:00Z", status: "investigating", isResolved: false }],
+    ["EX4", { id: "EX4", lastModifiedDateTime: "2026-12-01T09:00:00Z", status: "investigating", isResolved: false }],
+  ]);
+  const ev = detectEvents(
+    [
+      issue({ id: "EX1" }),
+      issue({ id: "EX2", lastModifiedDateTime: "2026-12-01T11:00:00Z", status: "restoringService" }),
+      issue({ id: "EX3", isResolved: true, status: "serviceRestored", lastModifiedDateTime: "2026-12-01T12:00:00Z" }),
+      issue({ id: "EX4", lastModifiedDateTime: "2026-12-01T09:00:00Z" }),
+      issue({ id: "EX5", isResolved: true }),
+    ],
+    state,
+  );
+  assert.deepEqual(ev.map((e) => `${e.issue.id}:${e.type}`), ["EX1:new", "EX2:updated", "EX3:resolved"]);
+});
+
+test("Routing: Service-Regel vor Standardregel, case-insensitive", () => {
+  const routes = [route({ key: "*" }), route({ key: "Microsoft Teams", emailRecipients: ["teams@x.ch"] })];
+  assert.equal(findRoute("microsoft teams", routes)?.emailRecipients[0], "teams@x.ch");
+  assert.equal(findRoute("SharePoint Online", routes)?.key, "*");
+  assert.equal(findRoute("SharePoint Online", [route({ key: "Exchange Online" })]), undefined);
+});
+
+test("shouldNotify berücksichtigt aktiv, Klassifizierung und Ereignis", () => {
+  const ev = { type: "updated" as const, issue: issue({ classification: "Advisory" }) };
+  assert.equal(shouldNotify(ev, route({})), false);
+  assert.equal(shouldNotify(ev, route({ classifications: ["incident", "advisory"] })), true);
+  assert.equal(shouldNotify(ev, route({ classifications: ["advisory"], notifyOn: ["new"] })), false);
+  assert.equal(shouldNotify(ev, route({ classifications: ["advisory"], enabled: false })), false);
+});
+
+test("Schweregrad", () => {
+  assert.equal(severityOf(issue({ status: "serviceInterruption" })), "High");
+  assert.equal(severityOf(issue({ status: "serviceDegradation" })), "Medium");
+  assert.equal(severityOf(issue({ classification: "advisory" })), "Low");
+  assert.equal(severityOf(issue({ isResolved: true })), "Informational");
+});
+
+test("Incident-ID ist stabil und GUID-förmig", () => {
+  const a = incidentIdFor("EX123");
+  assert.equal(a, incidentIdFor("EX123"));
+  assert.notEqual(a, incidentIdFor("EX124"));
+  assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test("sanitizeRoute validiert Eingaben", () => {
+  const r = sanitizeRoute({ key: " Exchange Online ", emailRecipients: "a@b.ch; c@d.ch", sentinel: "bogus", classifications: ["Incident", "x"] });
+  assert.deepEqual(r.emailRecipients, ["a@b.ch", "c@d.ch"]);
+  assert.equal(r.sentinel, "off");
+  assert.deepEqual(r.classifications, ["incident"]);
+  assert.equal(r.key, "Exchange Online");
+  assert.throws(() => sanitizeRoute({ key: "x", emailRecipients: ["kaputt"] }));
+  assert.throws(() => sanitizeRoute({ key: "" }));
+  assert.equal(rowKeyOf("*"), "_default");
+  assert.doesNotMatch(rowKeyOf("Dynamics 365 / Power Apps"), /[\/\\#?]/);
+});

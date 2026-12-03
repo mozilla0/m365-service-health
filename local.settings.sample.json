@@ -1,0 +1,23 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "POLL_SCHEDULE": "0 */5 * * * *",
+
+    "STATE_TABLE_CONNECTION_STRING": "UseDevelopmentStorage=true",
+    "STATE_TABLE_PREFIX": "SvcHealth",
+
+    "MAIL_SENDER": "servicehealth@contoso.ch",
+    "TENANT_LABEL": "Contoso",
+
+    "SENTINEL_DCE_ENDPOINT": "",
+    "SENTINEL_DCR_IMMUTABLE_ID": "",
+    "SENTINEL_DCR_STREAM": "Custom-M365ServiceHealth_CL",
+    "SENTINEL_WORKSPACE_RESOURCE_ID": "",
+
+    "BASELINE_ON_FIRST_RUN": "true",
+    "REQUIRE_EASYAUTH": "false",
+    "ADMIN_ROLE": ""
+  }
+}

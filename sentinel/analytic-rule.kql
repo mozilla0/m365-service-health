@@ -1,0 +1,17 @@
+// Microsoft Sentinel – NRT-Analyseregel für den Modus «log»
+// Regeltyp: Near-Real-Time (NRT), Entitätszuordnung optional, Incident-Gruppierung nach IssueId.
+// Alert-Details: Titel  = {{Service}}: {{Title}}
+//                Schweregrad dynamisch = Severity
+M365ServiceHealth_CL
+| where EventType in ("new", "updated", "resolved")
+| project TimeGenerated, EventType, IssueId, Service, FeatureGroup, Feature, Title,
+          Classification, Status, PreviousStatus, IsResolved, Severity,
+          ImpactDescription, StartDateTime, LastModifiedDateTime, LatestPost, Tenant
+
+// ---------------------------------------------------------------------------
+// Übersicht für ein Workbook: aktuell offene Störungen pro Service
+// M365ServiceHealth_CL
+// | summarize arg_max(TimeGenerated, *) by IssueId
+// | where IsResolved == false
+// | project Service, IssueId, Title, Classification, Status, StartDateTime, LastModifiedDateTime
+// | order by StartDateTime desc

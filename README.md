@@ -1,1 +1,129 @@
 # m365-service-health
+
+Azure Function (Node 22 / TypeScript), die den Microsoft-365-Dienststatus überwacht und bei betroffenen Services **pro Service gesteuert** eine Meldung versendet:
+
+- **E-Mail** über Microsoft Graph (`sendMail`) an frei wählbare Empfänger
+- **Microsoft Sentinel**, wahlweise
+  - **Incident** – ein Sentinel-Incident pro M365-Issue, wird bei Updates aktualisiert (Kommentar mit der neusten Microsoft-Meldung) und bei «behoben» automatisch geschlossen
+  - **Log** – Datensatz in der Tabelle `M365ServiceHealth_CL` (Logs Ingestion API), Incidents dann über eine eigene Analyseregel
+
+> Die im Ticket verlinkte *Office 365 Service Communications API* (`manage.office.com`) ist eingestellt. Diese Lösung verwendet den Nachfolger in Microsoft Graph: `GET /admin/serviceAnnouncement/issues` und `/healthOverviews` (Permission `ServiceHealth.Read.All`).
+
+## Funktionsweise
+
+```
+Timer (alle 5 Min.) ──► Graph: serviceAnnouncement/issues
+                         │
+                         ▼
+             Vergleich mit Zustand (Table Storage)
+             neu / Update / behoben
+                         │
+                         ▼
+     Routing-Regel des Service (sonst Standardregel «*»)
+        ├─ E-Mail-Empfänger
+        └─ Sentinel: aus | Log | Incident
+```
+
+- **Erster Lauf:** Bestehende Issues werden nur als Ausgangslage gespeichert, es geht keine Meldungsflut raus (`BASELINE_ON_FIRST_RUN=true`).
+- **Fehler beim Versand:** Der Zustand des Issues wird nicht nachgeführt, der nächste Lauf versucht es erneut. Dadurch kann ein bereits erfolgreicher Kanal (z. B. E-Mail) doppelt zustellen, es geht aber nichts verloren. Sentinel-Incidents sind idempotent.
+
+## Routing pro Service
+
+Admin-Oberfläche unter `https://<functionapp>/admin`:
+
+| Feld | Bedeutung |
+|---|---|
+| Aktiv | Regel ein/aus (aus = für diesen Service gar nichts melden) |
+| E-Mail-Empfänger | mehrere mit `;` getrennt, leer = keine E-Mail |
+| Sentinel | `aus`, `Log (Tabelle)` oder `Incident` |
+| Klassifizierung | `Vorfall` (incident) und/oder `Hinweis` (advisory) |
+| Melden bei | neu, Update, behoben |
+
+- Die Zeile **Standardregel** gilt für alle Services ohne eigene Regel.
+- Services ohne eigene Regel sind mit «erbt Standardregel» markiert; Speichern legt eine eigene Regel an, ✕ entfernt sie wieder.
+- **Test** sendet eine Testmeldung über die eingestellten Kanäle; **Jetzt prüfen** löst einen Lauf sofort aus.
+
+Die Regeln liegen in der Tabelle `SvcHealthRoutes`, der Issue-Zustand in `SvcHealthState`.
+
+REST-API (gleiche Anmeldung wie das UI): `GET /api/overview`, `PUT /api/routes`, `POST /api/routes/delete`, `POST /api/test`, `POST /api/run`.
+
+## Deployment
+
+### 1. App-Registrierung fürs Admin-UI (Easy Auth)
+
+```bash
+APP_ID=$(az ad app create --display-name "M365 Service Health Notifier – Admin" \
+  --sign-in-audience AzureADMyOrg --enable-id-token-issuance true \
+  --query appId -o tsv)
+```
+
+Danach in der App-Registrierung:
+- App-Rolle `ServiceHealth.Admin` (Mitgliedstyp *Users/Groups*) anlegen und den zuständigen Personen/Gruppen über die Enterprise App zuweisen.
+- Nach dem Deployment die Redirect-URI `https://<functionapp>.azurewebsites.net/.auth/login/aad/callback` (Plattform *Web*) eintragen.
+
+### 2. Infrastruktur
+
+```bash
+az deployment group create -g rg-m365-servicehealth -f infra/main.bicep -p \
+  namePrefix=svchealth \
+  mailSender=servicehealth@contoso.ch \
+  tenantLabel="Contoso" \
+  sentinelWorkspaceName=law-sentinel sentinelWorkspaceResourceGroup=rg-sentinel \
+  adminAppClientId=$APP_ID
+```
+
+Erstellt: Storage (ohne Shared Keys), Flex-Consumption-Function mit System-Managed-Identity, Application Insights und – falls `sentinelWorkspaceName` gesetzt – Tabelle `M365ServiceHealth_CL`, DCE, DCR sowie die Rollen *Monitoring Metrics Publisher* (DCR) und *Microsoft Sentinel Responder* (Workspace).
+
+### 3. Berechtigungen für die Managed Identity
+
+```powershell
+./scripts/Grant-NotifierPermissions.ps1 -ManagedIdentityObjectId <functionPrincipalId> -MailSender servicehealth@contoso.ch -WhatIf
+./scripts/Grant-NotifierPermissions.ps1 -ManagedIdentityObjectId <functionPrincipalId> -MailSender servicehealth@contoso.ch
+```
+
+| Berechtigung | Wo | Zweck |
+|---|---|---|
+| `ServiceHealth.Read.All` (Application) | Microsoft Graph | Issues und Service-Status lesen |
+| `Application Mail.Send`, eingeschränkt aufs Absenderpostfach | Exchange Online (RBAC for Applications) | E-Mail-Versand |
+| Monitoring Metrics Publisher | DCR | Modus «Log» |
+| Microsoft Sentinel Responder | Sentinel-Workspace | Modus «Incident» |
+
+`Mail.Send` wird bewusst **nicht** in Entra ID vergeben – sonst dürfte die Identität aus jedem Postfach senden.
+
+### 4. Code deployen
+
+```bash
+npm ci && npm run build
+func azure functionapp publish <functionAppName>
+```
+
+### 5. Sentinel (nur Modus «Log»)
+
+NRT-Analyseregel mit der Abfrage aus `sentinel/analytic-rule.kql` anlegen, Incident-Gruppierung nach `IssueId`.
+
+## App-Settings
+
+| Setting | Beschreibung |
+|---|---|
+| `POLL_SCHEDULE` | CRON (6-stellig), Standard `0 */5 * * * *` |
+| `STATE_TABLE_ACCOUNT_URL` / `STATE_TABLE_CONNECTION_STRING` | Table Storage (URL = Managed Identity) |
+| `MAIL_SENDER` | Absenderpostfach |
+| `SENTINEL_DCE_ENDPOINT`, `SENTINEL_DCR_IMMUTABLE_ID`, `SENTINEL_DCR_STREAM` | Modus «Log» |
+| `SENTINEL_WORKSPACE_RESOURCE_ID` | Modus «Incident» |
+| `TENANT_LABEL` | Präfix im Betreff, z. B. `[Contoso]` |
+| `BASELINE_ON_FIRST_RUN` | erster Lauf ohne Meldungen (Standard `true`) |
+| `REQUIRE_EASYAUTH`, `ADMIN_ROLE` | Schutz des Admin-UI |
+
+## Lokal entwickeln
+
+```bash
+cp local.settings.sample.json local.settings.json
+azurite --silent &          # Table Storage lokal
+az login                    # Graph-Token via Azure CLI (Konto braucht Service-Health-Leserechte)
+npm install && npm start    # UI: http://localhost:7071/admin
+npm test                    # Unit-Tests (Änderungserkennung, Routing, Validierung)
+```
+
+## Lizenz
+
+MIT

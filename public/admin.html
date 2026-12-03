@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M365 Service Health – Benachrichtigungen</title>
+<style>
+  :root { --bg:#f5f5f4; --card:#fff; --text:#1f1f1f; --muted:#6b6b6b; --line:#e3e3e1; --accent:#0f6cbd; --ok:#107c10; --warn:#bc4b09; --bad:#c50f1f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1b; --card:#262626; --text:#eee; --muted:#a3a3a3; --line:#3a3a3a; --accent:#479ef5; --ok:#54b054; --warn:#e8883a; --bad:#f1707b; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 28px 12px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  h1 { font-size:20px; margin:0; font-weight:600; }
+  .meta { color:var(--muted); font-size:12px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:0 28px 12px; }
+  .chip { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .chip.on { color:var(--ok); border-color:var(--ok); }
+  input[type=text], input[type=search], select { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  input[type=search] { min-width:260px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:6px; padding:5px 10px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  main { padding:0 28px 40px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; color:var(--muted); font-weight:600; background:color-mix(in srgb, var(--card) 92%, var(--text)); }
+  tr.inherit td.svc::after { content:"erbt Standardregel"; display:block; font-size:11px; color:var(--muted); }
+  tr.default { background:color-mix(in srgb, var(--accent) 6%, var(--card)); }
+  tr.dirty td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+  td.mails input { width:100%; min-width:220px; }
+  .status { font-size:12px; white-space:nowrap; }
+  .status::before { content:"●"; margin-right:4px; }
+  .s-ok { color:var(--ok); } .s-warn { color:var(--warn); } .s-bad { color:var(--bad); }
+  label.cb { white-space:nowrap; margin-right:8px; font-size:13px; }
+  .actions { white-space:nowrap; display:flex; gap:4px; }
+  #toast { position:fixed; right:20px; bottom:20px; max-width:480px; padding:10px 14px; border-radius:8px; background:var(--text); color:var(--bg); display:none; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>M365 Service Health – Benachrichtigungen</h1>
+    <div class="meta" id="meta">Lade …</div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button id="run">Jetzt prüfen</button>
+    <button id="reload">Neu laden</button>
+  </div>
+</header>
+<div class="bar">
+  <input type="search" id="filter" placeholder="Service filtern …">
+  <label class="cb"><input type="checkbox" id="onlyCustom"> nur eigene Regeln</label>
+  <span class="chip" id="ch-email">E-Mail</span>
+  <span class="chip" id="ch-log">Sentinel Log</span>
+  <span class="chip" id="ch-inc">Sentinel Incident</span>
+</div>
+<main>
+  <table>
+    <thead><tr>
+      <th>Service</th><th>Status</th><th>Aktiv</th><th>E-Mail-Empfänger (; getrennt)</th><th>Sentinel</th><th>Klassifizierung</th><th>Melden bei</th><th></th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<div id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+let data = { services: [], routes: [] };
+
+function toast(msg, ms = 4000) {
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), ms);
+}
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || (j.errors || []).join("\n") || r.statusText);
+  return j;
+}
+function statusClass(s) {
+  s = (s || "").toLowerCase();
+  if (s === "serviceoperational" || s.includes("restored") || s.includes("resolved")) return "s-ok";
+  if (s.includes("interruption")) return "s-bad";
+  return "s-warn";
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]); }
+const DEFAULT = { key: "*", enabled: true, emailRecipients: [], sentinel: "off", classifications: ["incident"], notifyOn: ["new", "updated", "resolved"] };
+
+function render() {
+  const filter = $("#filter").value.trim().toLowerCase();
+  const onlyCustom = $("#onlyCustom").checked;
+  const byKey = new Map(data.routes.map((r) => [r.key.toLowerCase(), r]));
+  const def = byKey.get("*") || DEFAULT;
+  const names = new Set(data.services.map((s) => s.service));
+  data.routes.forEach((r) => r.key !== "*" && names.add(r.key));
+  const statusOf = new Map(data.services.map((s) => [s.service.toLowerCase(), s.status]));
+  const list = ["*", ...[...names].sort((a, b) => a.localeCompare(b))];
+
+  $("#rows").innerHTML = list.filter((name) => {
+    if (name === "*") return true;
+    if (onlyCustom && !byKey.has(name.toLowerCase())) return false;
+    return !filter || name.toLowerCase().includes(filter);
+  }).map((name) => {
+    const own = byKey.get(name.toLowerCase());
+    const r = own || def;
+    const st = statusOf.get(name.toLowerCase());
+    const cls = name === "*" ? "default" : own ? "" : "inherit";
+    const cb = (field, val, label) => `<label class="cb"><input type="checkbox" data-f="${field}" value="${val}" ${r[field].includes(val) ? "checked" : ""}> ${label}</label>`;
+    return `<tr class="${cls}" data-key="${esc(name)}">
+      <td class="svc"><strong>${name === "*" ? "Standardregel (alle übrigen Services)" : esc(name)}</strong></td>
+      <td>${st ? `<span class="status ${statusClass(st)}">${esc(st)}</span>` : ""}</td>
+      <td><input type="checkbox" data-f="enabled" ${r.enabled ? "checked" : ""}></td>
+      <td class="mails"><input type="text" data-f="emailRecipients" value="${esc(r.emailRecipients.join("; "))}" placeholder="niemand"></td>
+      <td><select data-f="sentinel">
+        ${["off","log","incident"].map((m) => `<option value="${m}" ${r.sentinel === m ? "selected" : ""}>${{off:"aus",log:"Log (Tabelle)",incident:"Incident"}[m]}</option>`).join("")}
+      </select></td>
+      <td>${cb("classifications","incident","Vorfall")}${cb("classifications","advisory","Hinweis")}</td>
+      <td>${cb("notifyOn","new","neu")}${cb("notifyOn","updated","Update")}${cb("notifyOn","resolved","behoben")}</td>
+      <td class="actions">
+        <button class="primary" data-a="save">Speichern</button>
+        <button data-a="test" title="Testmeldung über die eingestellten Kanäle senden">Test</button>
+        ${own && name !== "*" ? `<button data-a="delete" title="Eigene Regel entfernen (erbt dann die Standardregel)">✕</button>` : ""}
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function readRow(tr) {
+  const get = (f) => tr.querySelector(`[data-f="${f}"]`);
+  const multi = (f) => [...tr.querySelectorAll(`[data-f="${f}"]:checked`)].map((e) => e.value);
+  return {
+    key: tr.dataset.key,
+    enabled: get("enabled").checked,
+    emailRecipients: get("emailRecipients").value.split(/[;,\s]+/).filter(Boolean),
+    sentinel: get("sentinel").value,
+    classifications: multi("classifications"),
+    notifyOn: multi("notifyOn"),
+  };
+}
+
+$("#rows").addEventListener("input", (e) => e.target.closest("tr")?.classList.add("dirty"));
+$("#rows").addEventListener("change", (e) => e.target.closest("tr")?.classList.add("dirty"));
+$("#rows").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-a]"); if (!btn) return;
+  const tr = btn.closest("tr"); const route = readRow(tr);
+  btn.disabled = true;
+  try {
+    if (btn.dataset.a === "save") {
+      const saved = await api("PUT", "/api/routes", route);
+      data.routes = data.routes.filter((r) => r.key.toLowerCase() !== saved.key.toLowerCase()).concat(saved);
+      render(); toast(`Regel für «${saved.key === "*" ? "Standard" : saved.key}» gespeichert.`);
+    } else if (btn.dataset.a === "test") {
+      await api("POST", "/api/test", route); toast("Testmeldung versendet.");
+    } else if (btn.dataset.a === "delete") {
+      if (!confirm(`Eigene Regel für «${route.key}» entfernen?`)) return;
+      await api("POST", "/api/routes/delete", { key: route.key });
+      data.routes = data.routes.filter((r) => r.key.toLowerCase() !== route.key.toLowerCase());
+      render(); toast("Regel entfernt – Service erbt jetzt die Standardregel.");
+    }
+  } catch (err) { toast("Fehler: " + err.message, 8000); }
+  finally { btn.disabled = false; }
+});
+
+async function load() {
+  try {
+    data = await api("GET", "/api/overview");
+    const fmt = (d) => d ? new Date(d).toLocaleString("de-CH") : "noch nie";
+    $("#meta").textContent = `${data.services.length} Services · letzte Prüfung: ${fmt(data.lastRun)}`;
+    $("#ch-email").classList.toggle("on", data.channels.email);
+    $("#ch-log").classList.toggle("on", data.channels.sentinelLog);
+    $("#ch-inc").classList.toggle("on", data.channels.sentinelIncident);
+    render();
+  } catch (err) { $("#meta").textContent = "Fehler: " + err.message; }
+}
+$("#filter").addEventListener("input", render);
+$("#onlyCustom").addEventListener("change", render);
+$("#reload").addEventListener("click", load);
+$("#run").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  try { const s = await api("POST", "/api/run"); toast(s.baseline ? `Ausgangslage erfasst (${s.issues} Issues).` : `${s.issues} Issues geprüft, ${s.events} Änderungen, ${s.notified} gemeldet${s.errors.length ? ", Fehler:\n" + s.errors.join("\n") : "."}`, 8000); load(); }
+  catch (err) { toast("Fehler: " + err.message, 8000); }
+  finally { e.target.disabled = false; }
+});
+load();
+</script>
+</body>
+</html>

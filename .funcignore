@@ -1,0 +1,11 @@
+*.ts
+!dist/**
+test/
+dist/test/
+infra/
+scripts/
+sentinel/
+local.settings*.json
+tsconfig.json
+README.md
+.git*

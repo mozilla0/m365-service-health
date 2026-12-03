@@ -1,0 +1,24 @@
+{
+  "name": "m365-service-health",
+  "version": "1.0.0",
+  "description": "Überwacht den Microsoft-365-Dienststatus (Graph Service Health) und meldet betroffene Services pro Service gesteuert per E-Mail und/oder Microsoft Sentinel.",
+  "main": "dist/src/functions/*.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "clean": "rm -rf dist",
+    "prestart": "npm run clean && npm run build",
+    "start": "func start",
+    "test": "npm run build && node --test \"dist/test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@azure/data-tables": "^13.3.0",
+    "@azure/functions": "^4.6.0",
+    "@azure/identity": "^4.5.0",
+    "@azure/monitor-ingestion": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
